@@ -91,8 +91,18 @@ input[type=text]:disabled{opacity:.65;cursor:not-allowed}
 .paste-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .img-actions{display:flex;gap:.45rem;margin-top:.45rem}
 
-/* QUIZ */
-.quiz-start{text-align:center;padding:3rem 1rem}
+/* PERIOD PICKER (quiz) */
+.period-grid{display:grid;grid-template-columns:1fr 1fr;gap:.3rem}
+.pb{padding:.42rem .5rem;border-radius:6px;border:1.5px solid var(--border);background:#fff;font:.82rem 'Segoe UI',Arial,sans-serif;cursor:pointer;text-align:center;color:var(--text);transition:all .12s}
+.pb:hover:not(:disabled){border-color:var(--green);background:#f0f7f3}
+.pb.sel{border-color:var(--green);background:var(--green);color:#fff;font-weight:700}
+.pb.ans-ok{border-color:var(--ok)!important;background:var(--ok-bg)!important;color:var(--ok)!important;font-weight:700}
+.pb.ans-err{border-color:var(--err)!important;background:var(--err-bg)!important;color:var(--err)!important;font-weight:700}
+.pb:disabled{cursor:not-allowed;opacity:.75}
+.btn-toch{background:transparent;color:var(--ok);border:1.5px solid var(--ok);font:700 .84rem 'Segoe UI',Arial,sans-serif}.btn-toch:hover{background:var(--ok-bg)}
+
+/* remove old radio styles that are no longer needed in quiz */
+
 .quiz-start h2{font-size:1.3rem;margin-bottom:.45rem}
 .quiz-start p{color:var(--muted);margin-bottom:1.3rem;font-size:.9rem}
 .quiz-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem}
@@ -228,17 +238,13 @@ input[type=radio]:disabled+.rl{opacity:.7;cursor:not-allowed}
           <input type="text" id="inp-t" placeholder="Titel van het schilderij…" autocomplete="off">
         </div>
         <div class="form-group">
-          <label class="field-label">Tijdvak</label>
-          <p class="century-q" id="century-q">Eerste of tweede helft van de 17e eeuw?</p>
-          <div class="radio-group">
-            <input type="radio" name="helft" id="r-e" value="eerste">
-            <label for="r-e" class="rl">🌅 Eerste helft</label>
-            <input type="radio" name="helft" id="r-t" value="tweede">
-            <label for="r-t" class="rl">🌆 Tweede helft</label>
-          </div>
+          <label class="field-label">Tijdvak — kies uit de lijst</label>
+          <div class="period-grid" id="period-grid"></div>
+          <input type="hidden" id="sel-tv">
         </div>
         <div class="form-actions">
           <button class="btn btn-primary" id="btn-check">Controleer antwoord</button>
+          <button class="btn btn-toch hidden" id="btn-toch">✓ Toch juist rekenen</button>
           <button class="btn btn-secondary hidden" id="btn-next">Volgende →</button>
         </div>
         <div class="feedback" id="feedback">
@@ -566,107 +572,141 @@ document.getElementById('btn-add-empty').addEventListener('click',function(){ope
 /* ══════════════════════
    QUIZ
 ══════════════════════ */
-var qList=[],qIdx=0,qScore=0,qAns=[];
+var PERIODS = (function(){
+  var p=[]; [13,14,15,16,17,18,19].forEach(function(c){
+    p.push('Eerste helft '+c+'e eeuw'); p.push('Tweede helft '+c+'e eeuw');
+  }); return p;
+})();
+
+var queue=[], totalCount=0, correctCount=0, qAns=[];
 
 function initQuizStart(){
   var n=artworks.length;
   var msg=document.getElementById('quiz-ready-msg');
   var btn=document.getElementById('btn-start-quiz');
   if(!n){msg.textContent='Voeg eerst kunstwerken toe in "Mijn werken".';btn.disabled=true;btn.style.opacity='.5';}
-  else{msg.textContent='Je hebt '+n+' kunstwerk'+(n===1?'':'en')+' klaar. Elke vraag telt 3 punten.';btn.disabled=false;btn.style.opacity='1';}
+  else{msg.textContent='Je hebt '+n+' kunstwerk'+(n===1?'':'en')+' klaar. Foute antwoorden komen terug tot alles klopt.';btn.disabled=false;btn.style.opacity='1';}
   show('quiz-start-screen');hide('quiz-game-screen');hide('quiz-results-screen');
 }
 
-function parseTV(tv){
-  var s=(tv||'').toLowerCase();
-  var isFirst=s.startsWith('eerste');
-  var m=s.match(/(\d+)e\s*eeuw/);
-  return{isFirst:isFirst,cStr:m?m[1]+'e':'?e'};
-}
-
 function startQuiz(){
-  qList=shuffle(artworks.slice());qIdx=0;qScore=0;qAns=[];
+  queue=shuffle(artworks.slice()); totalCount=queue.length; correctCount=0; qAns=[];
   hide('quiz-start-screen');show('quiz-game-screen');hide('quiz-results-screen');
   loadQ();
 }
 
+function buildPeriodBtns(locked){
+  var grid=document.getElementById('period-grid'); grid.innerHTML='';
+  PERIODS.forEach(function(p){
+    var b=document.createElement('button'); b.type='button'; b.className='pb'; b.textContent=p; b.disabled=!!locked;
+    b.addEventListener('click',function(){
+      grid.querySelectorAll('.pb').forEach(function(x){x.classList.remove('sel');});
+      b.classList.add('sel'); document.getElementById('sel-tv').value=p;
+    });
+    grid.appendChild(b);
+  });
+}
+
 function loadQ(){
-  var q=qList[qIdx]; var tv=parseTV(q.tijdvak);
-  var img=document.getElementById('quiz-img');
-  var noImg=document.getElementById('no-img-msg');
+  var q=queue[0];
+  var img=document.getElementById('quiz-img'), noImg=document.getElementById('no-img-msg');
   if(q.imageData){img.src=q.imageData;img.style.display='block';noImg.classList.add('hidden');}
   else{img.style.display='none';noImg.classList.remove('hidden');}
-  document.getElementById('century-q').textContent='Eerste of tweede helft van de '+tv.cStr+' eeuw?';
-  document.getElementById('prog-txt').textContent='Vraag '+(qIdx+1)+' van '+qList.length;
-  document.getElementById('score-badge').textContent='Score: '+qScore;
-  document.getElementById('prog-fill').style.width=Math.round(qIdx/qList.length*100)+'%';
-  document.getElementById('inp-s').value='';
-  document.getElementById('inp-t').value='';
-  document.getElementById('r-e').checked=false;
-  document.getElementById('r-t').checked=false;
+  document.getElementById('prog-txt').textContent=correctCount+' van '+totalCount+' klaar';
+  document.getElementById('score-badge').textContent='Nog '+queue.length;
+  document.getElementById('prog-fill').style.width=Math.round(correctCount/totalCount*100)+'%';
+  document.getElementById('inp-s').value=''; document.getElementById('inp-t').value='';
+  document.getElementById('sel-tv').value='';
+  buildPeriodBtns(false);
   document.getElementById('feedback').className='feedback';
   document.getElementById('btn-check').classList.remove('hidden');
+  document.getElementById('btn-toch').classList.add('hidden');
   document.getElementById('btn-next').classList.add('hidden');
-  dis(false); document.getElementById('inp-s').focus();
+  disInp(false); document.getElementById('inp-s').focus();
 }
-function dis(v){['inp-s','inp-t','r-e','r-t'].forEach(function(id){document.getElementById(id).disabled=v;});}
+
+function disInp(v){['inp-s','inp-t'].forEach(function(id){document.getElementById(id).disabled=v;});}
 function nm(s){return(s||'').toLowerCase().trim().replace(/\s+/g,' ');}
 
+function parseTV(tv){
+  var s=(tv||'').toLowerCase(); var m=s.match(/(\d+)e\s*eeuw/);
+  return{isFirst:s.startsWith('eerste'),cStr:m?m[1]+'e':'?e'};
+}
+
 function checkAnswer(){
-  var q=qList[qIdx];
+  var q=queue[0];
   var uS=nm(document.getElementById('inp-s').value);
   var uT=nm(document.getElementById('inp-t').value);
-  var hEl=document.querySelector('input[name="helft"]:checked');
-  var uH=hEl?hEl.value:'';
-  var tv=parseTV(q.tijdvak);
-  var cH=tv.isFirst?'eerste':'tweede';
-  var okS=uS===nm(q.schilder),okT=uT===nm(q.titel),okH=uH===cH;
+  var uTV=document.getElementById('sel-tv').value;
+  var okS=uS===nm(q.schilder), okT=uT===nm(q.titel), okH=uTV===q.tijdvak;
   var allOk=okS&&okT&&okH;
-  qScore+=(okS?1:0)+(okT?1:0)+(okH?1:0);
   qAns.push({q:q,okS:okS,okT:okT,okH:okH});
 
-  var fb=document.getElementById('feedback');fb.className='feedback show';
+  /* feedback header */
+  var fb=document.getElementById('feedback'); fb.className='feedback show';
   var hdr=document.getElementById('fb-hdr');
   hdr.className='fb-hdr '+(allOk?'ok':'err');
-  hdr.textContent=allOk?'✅  Alle antwoorden correct!':'❌  Niet helemaal — zie hieronder de juiste antwoorden:';
+  hdr.textContent=allOk?'✅  Alle antwoorden correct!':'❌  Niet helemaal — zie de juiste antwoorden:';
 
   function fbRow(vId,uaId,correct,ok,user){
     document.getElementById(vId).className=ok?'fb-ok':'fb-err';
     document.getElementById(vId).textContent=(ok?'✓ ':'✗ ')+correct;
     document.getElementById(uaId).textContent=ok?'':('Jouw antwoord: '+(user||'(niets ingevuld)'));
   }
-  var hl=(tv.isFirst?'Eerste':'Tweede')+' helft '+tv.cStr+' eeuw';
   fbRow('fbs-v','fbs-u',q.schilder,okS,uS);
   fbRow('fbt-v','fbt-u',q.titel,okT,uT);
-  fbRow('fbh-v','fbh-u',hl,okH,uH?(uH.charAt(0).toUpperCase()+uH.slice(1)+' helft'):'(niets gekozen)');
+  fbRow('fbh-v','fbh-u',q.tijdvak,okH,uTV||'(niets gekozen)');
 
-  dis(true);
+  /* highlight correct + wrong in period grid */
+  document.getElementById('period-grid').querySelectorAll('.pb').forEach(function(b){
+    b.disabled=true;
+    if(b.textContent===q.tijdvak) b.classList.add('ans-ok');
+    else if(b.classList.contains('sel')) b.classList.add('ans-err');
+  });
+
+  disInp(true);
   document.getElementById('btn-check').classList.add('hidden');
-  var btnN=document.getElementById('btn-next');
-  btnN.classList.remove('hidden');
-  btnN.textContent=qIdx+1<qList.length?'Volgende →':'Bekijk resultaat';
+
+  if(allOk){
+    var btnN=document.getElementById('btn-next');
+    btnN.classList.remove('hidden');
+    btnN.textContent=queue.length>1?'Volgende →':'Bekijk resultaat';
+    btnN.onclick=function(){advance(true);};
+  } else {
+    document.getElementById('btn-toch').classList.remove('hidden');
+    var btnN=document.getElementById('btn-next');
+    btnN.classList.remove('hidden');
+    btnN.textContent='Volgende (komt terug 🔄)';
+    btnN.onclick=function(){advance(false);};
+  }
 }
 
-function nextQ(){qIdx++;qIdx<qList.length?loadQ():showResults();}
+function advance(markCorrect){
+  var q=queue.shift();
+  if(markCorrect){ correctCount++; }
+  else { queue.push(q); }
+  if(queue.length===0){ showResults(); } else { loadQ(); }
+}
 
 function showResults(){
-  hide('quiz-game-screen');show('quiz-results-screen');
-  var total=qList.length*3;
-  document.getElementById('final-score').innerHTML=qScore+'<span>/'+total+'</span>';
-  var pct=Math.round(qScore/total*100);
+  hide('quiz-game-screen'); show('quiz-results-screen');
+  document.getElementById('final-score').innerHTML=correctCount+'<span>/'+totalCount+'</span>';
+  var pct=Math.round(correctCount/totalCount*100);
   document.getElementById('final-msg').textContent=
     pct>=90?'🏆 Uitstekend! Jij kent je kunstgeschiedenis goed.':
     pct>=70?'👍 Goed gedaan! Nog een beetje bijschaven.':
     pct>=50?'📚 Op de goede weg — blijf oefenen!':'🎨 Elk schilderij dat je bekijkt telt!';
   document.getElementById('prog-fill').style.width='100%';
-  var list=document.getElementById('results-list');list.innerHTML='';
+  var list=document.getElementById('results-list'); list.innerHTML='';
+  /* show only first attempt per artwork */
+  var seen={};
   qAns.forEach(function(a){
-    var q=a.q,tv=parseTV(q.tijdvak);
-    var tl=(tv.isFirst?'Eerste':'Tweede')+' helft '+tv.cStr+' eeuw';
-    var imgH=q.imageData?'<img class="r-thumb" src="'+esc(q.imageData)+'" alt="">':'<div class="r-thumb-ph">🖼️</div>';
+    if(seen[a.q.id]) return; seen[a.q.id]=true;
+    var tv=parseTV(a.q.tijdvak);
+    var imgH=a.q.imageData?'<img class="r-thumb" src="'+esc(a.q.imageData)+'" alt="">':'<div class="r-thumb-ph">🖼️</div>';
     list.innerHTML+='<div class="result-item">'+imgH+'<div>'+
-      '<div class="r-title">'+esc(q.titel||'Zonder titel')+'</div>'+
-      '<div class="r-detail">'+esc(q.schilder||'—')+' · '+esc(tl)+'</div>'+
+      '<div class="r-title">'+esc(a.q.titel||'Zonder titel')+'</div>'+
+      '<div class="r-detail">'+esc(a.q.schilder||'—')+' · '+esc(a.q.tijdvak||'—')+'</div>'+
       '<div class="r-checks">'+
       '<span class="cb '+(a.okS?'cb-ok':'cb-err')+'">'+(a.okS?'✓':'✗')+' Schilder</span>'+
       '<span class="cb '+(a.okT?'cb-ok':'cb-err')+'">'+(a.okT?'✓':'✗')+' Titel</span>'+
@@ -677,7 +717,7 @@ function showResults(){
 
 document.getElementById('btn-start-quiz').addEventListener('click',startQuiz);
 document.getElementById('btn-check').addEventListener('click',checkAnswer);
-document.getElementById('btn-next').addEventListener('click',nextQ);
+document.getElementById('btn-toch').addEventListener('click',function(){advance(true);});
 document.getElementById('btn-restart').addEventListener('click',startQuiz);
 document.getElementById('btn-back-lib').addEventListener('click',function(){document.querySelector('[data-view="view-library"]').click();});
 
