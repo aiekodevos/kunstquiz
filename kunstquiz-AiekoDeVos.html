@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kunstquiz</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F5F0E8;--card:#FFF;--green:#2B4D3C;--green2:#3a6a52;--gold:#C4952A;
+  --text:#1A1410;--muted:#7A6A5A;--border:#E0D8CC;--img-bg:#2A2018;
+  --ok:#2B5E3A;--err:#8B2020;--ok-bg:#EEF7EE;--err-bg:#FDEAEA;
+}
+body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+/* HEADER */
+.header{background:var(--green);color:#F5F0E8;display:flex;align-items:stretch;padding:0 1.5rem;flex-wrap:wrap}
+.header-title{padding:1rem 1.5rem 1rem 0;border-right:1px solid rgba(255,255,255,.15)}
+.header-title h1{font-size:1.4rem;font-weight:400;letter-spacing:.04em}
+.header-title p{font-size:.68rem;opacity:.55;letter-spacing:.1em;text-transform:uppercase;margin-top:.15rem}
+.nav{display:flex;margin-left:1.5rem}
+.nav-btn{background:none;border:none;color:rgba(255,255,255,.65);font:600 .86rem 'Segoe UI',Arial,sans-serif;letter-spacing:.04em;padding:0 1rem;cursor:pointer;border-bottom:3px solid transparent;transition:color .15s}
+.nav-btn:hover{color:#fff}
+.nav-btn.active{color:#fff;border-bottom-color:var(--gold)}
+
+/* LAYOUT */
+.container{max-width:900px;margin:0 auto;padding:1.8rem 1rem 4rem}
+.view{display:none}.view.active{display:block}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:.35rem;padding:.5rem 1.1rem;border-radius:6px;font:700 .84rem 'Segoe UI',Arial,sans-serif;cursor:pointer;transition:all .15s;border:none;letter-spacing:.03em;white-space:nowrap}
+.btn-primary{background:var(--green);color:#fff}.btn-primary:hover{background:var(--green2)}
+.btn-secondary{background:transparent;color:var(--green);border:1.5px solid var(--green)}.btn-secondary:hover{background:#f0f7f3}
+.btn-danger{background:transparent;color:var(--err);border:1.5px solid #F5B8B8}.btn-danger:hover{background:var(--err-bg)}
+.btn-sm{padding:.3rem .7rem;font-size:.78rem}
+
+/* LIBRARY */
+.lib-toolbar{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1.4rem;flex-wrap:wrap}
+.lib-toolbar-left h2{font-size:1.05rem;font-weight:600}
+.lib-count{font-size:.8rem;color:var(--muted);margin-top:.1rem}
+.lib-toolbar-right{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.artwork-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:1rem}
+.artwork-card{background:#fff;border-radius:10px;border:1px solid var(--border);overflow:hidden;cursor:pointer;transition:all .2s}
+.artwork-card:hover{border-color:var(--green);box-shadow:0 2px 12px rgba(43,77,60,.12);transform:translateY(-1px)}
+.card-img{width:100%;aspect-ratio:4/3;background:var(--img-bg);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.card-img img{width:100%;height:100%;object-fit:cover}
+.card-no-img{color:#5A5048;font-size:1.4rem}
+.card-info{padding:.6rem .7rem}
+.card-title{font-weight:600;font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-sub{font-size:.76rem;color:var(--muted);margin-top:.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-tijdvak{font-size:.7rem;color:var(--gold);margin-top:.18rem;font-weight:700}
+.empty-state{text-align:center;padding:3.5rem 2rem;color:var(--muted)}
+.empty-icon{font-size:2.8rem;margin-bottom:.8rem}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:1rem}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:620px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal-header{padding:1.1rem 1.3rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;z-index:1}
+.modal-header h3{font-size:1rem;font-weight:600}
+.modal-close{background:none;border:none;font-size:1.25rem;cursor:pointer;color:var(--muted);padding:.2rem .4rem;border-radius:4px;line-height:1}.modal-close:hover{background:var(--bg)}
+.modal-body{padding:1.2rem 1.3rem}
+.modal-footer{padding:.9rem 1.3rem;border-top:1px solid var(--border);display:flex;gap:.55rem;justify-content:flex-end;background:#fff;position:sticky;bottom:0}
+
+/* FORM */
+.form-group{margin-bottom:1rem}
+.form-group:last-child{margin-bottom:0}
+.field-label{display:block;font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:.32rem}
+input[type=text]{width:100%;padding:.55rem .82rem;border:1px solid var(--border);border-radius:7px;font:1rem 'Segoe UI',Arial,sans-serif;color:var(--text);background:var(--bg);transition:border-color .15s}
+input[type=text]:focus{outline:none;border-color:var(--green)}
+input[type=text]:disabled{opacity:.65;cursor:not-allowed}
+
+/* TIJDVAK SELECT */
+.tijdvak-grid{display:flex;flex-direction:column;gap:.3rem}
+.tv-century{display:flex;align-items:center;gap:.7rem;background:var(--bg);border-radius:7px;padding:.45rem .8rem;border:1px solid var(--border)}
+.tv-century-label{font-size:.86rem;font-weight:700;color:var(--text);min-width:72px;flex-shrink:0}
+.tv-btns{display:flex;gap:.4rem;flex:1}
+.tv-btn{flex:1;padding:.42rem .5rem;border-radius:6px;border:1.5px solid var(--border);background:#fff;font:.84rem 'Segoe UI',Arial,sans-serif;cursor:pointer;text-align:center;color:var(--text);transition:all .12s;white-space:nowrap}
+.tv-btn:hover{border-color:var(--green);background:#f0f7f3}
+.tv-btn.selected{border-color:var(--green);background:var(--green);color:#fff;font-weight:700}
+
+/* IMAGE PASTE ZONE */
+.paste-zone{border:2px dashed var(--border);border-radius:10px;aspect-ratio:4/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;cursor:pointer;transition:all .2s;background:var(--bg);position:relative;overflow:hidden}
+.paste-zone:hover,.paste-zone.drag-over{border-color:var(--green);background:#f0f7f3}
+.paste-zone.has-img{border-style:solid;border-color:var(--green)}
+.paste-zone img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--img-bg)}
+.paste-label{text-align:center;color:var(--muted);pointer-events:none}
+.paste-label .icon{font-size:1.8rem;margin-bottom:.3rem}
+.paste-label p{font-size:.83rem;line-height:1.55}
+.paste-label small{font-size:.73rem;opacity:.7}
+.paste-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.img-actions{display:flex;gap:.45rem;margin-top:.45rem}
+
+/* QUIZ */
+.quiz-start{text-align:center;padding:3rem 1rem}
+.quiz-start h2{font-size:1.3rem;margin-bottom:.45rem}
+.quiz-start p{color:var(--muted);margin-bottom:1.3rem;font-size:.9rem}
+.quiz-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem}
+.prog-info{font-size:.73rem;color:var(--muted);letter-spacing:.07em;text-transform:uppercase}
+.score-badge{background:var(--green);color:#fff;padding:.25rem .75rem;border-radius:100px;font-size:.8rem;font-weight:700}
+.progress-bar{height:3px;background:var(--border);border-radius:2px;margin-bottom:1rem}
+.progress-fill{height:100%;background:var(--gold);border-radius:2px;transition:width .4s ease}
+.painting-wrap{width:100%;aspect-ratio:4/3;background:var(--img-bg);border-radius:10px;overflow:hidden;margin-bottom:1rem;display:flex;align-items:center;justify-content:center}
+.painting-wrap img{width:100%;height:100%;object-fit:contain}
+.no-img-msg{color:#5A5048;text-align:center;font-size:.84rem}
+.form-card{background:#fff;border-radius:10px;padding:1.2rem 1.3rem;border:1px solid var(--border)}
+.radio-group{display:flex;gap:.6rem}
+input[type=radio]{display:none}
+.rl{flex:1;display:flex;align-items:center;justify-content:center;gap:.3rem;padding:.58rem;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;font-size:.88rem;transition:all .15s}
+.rl:hover{border-color:var(--green);background:#f0f7f3}
+input[type=radio]:checked+.rl{border-color:var(--green);background:#e8f3ed;color:var(--green);font-weight:700}
+input[type=radio]:disabled+.rl{opacity:.7;cursor:not-allowed}
+.century-q{font-style:italic;font-size:.9rem;margin-bottom:.55rem;color:var(--text)}
+.form-actions{margin-top:.95rem;display:flex;gap:.6rem}
+
+/* FEEDBACK */
+.feedback{display:none;margin-top:.95rem;border-radius:10px;overflow:hidden;border:1px solid var(--border)}
+.feedback.show{display:block}
+.fb-hdr{padding:.65rem 1rem;font-weight:700;font-size:.9rem}
+.fb-hdr.ok{background:var(--ok-bg);color:var(--ok)}
+.fb-hdr.err{background:var(--err-bg);color:var(--err)}
+.fb-body{background:#fff;border-top:1px solid var(--border)}
+.fb-row{display:grid;grid-template-columns:1.4rem 1fr;gap:.45rem;padding:.58rem 1rem;border-bottom:1px solid #f0ebe2;font-size:.87rem;align-items:start}
+.fb-row:last-child{border-bottom:none}
+.fb-lbl{font-size:.65rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:.15rem}
+.fb-ok{color:var(--ok);font-weight:700}.fb-err{color:var(--err);font-weight:700}
+.fb-yours{font-size:.77rem;color:var(--muted);margin-top:.1rem}
+
+/* RESULTS */
+.results-hdr{text-align:center;margin-bottom:1.4rem}
+.final-score{font-size:2.8rem;color:var(--green);line-height:1;margin:.4rem 0}
+.final-score span{font-size:1.2rem;color:var(--muted)}
+.final-msg{color:var(--muted);font-size:.88rem}
+.result-actions{display:flex;gap:.6rem;justify-content:center;margin:1.1rem 0 1.4rem}
+.result-item{background:#fff;border-radius:10px;border:1px solid var(--border);padding:.8rem 1rem;margin-bottom:.5rem;display:grid;grid-template-columns:64px 1fr;gap:.8rem;align-items:center}
+.r-thumb{width:64px;height:48px;object-fit:cover;border-radius:4px;background:var(--border)}
+.r-thumb-ph{width:64px;height:48px;border-radius:4px;background:#E0D8CC;display:flex;align-items:center;justify-content:center;font-size:1.2rem}
+.r-title{font-weight:600;font-size:.88rem}
+.r-detail{font-size:.75rem;color:var(--muted);margin-top:.08rem}
+.r-checks{display:flex;gap:.3rem;margin-top:.28rem;flex-wrap:wrap}
+.cb{font-size:.68rem;padding:.12rem .45rem;border-radius:100px;font-weight:700}
+.cb-ok{background:#EEF7EE;color:var(--ok)}.cb-err{background:#FDEAEA;color:var(--err)}
+
+/* IMPORT/EXPORT NOTICE */
+.io-notice{font-size:.78rem;color:var(--muted);margin-top:.4rem}
+
+.hidden{display:none!important}
+@media(max-width:520px){
+  .artwork-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  .radio-group{flex-direction:column}
+  .tv-century{flex-wrap:wrap}
+  .lib-toolbar{flex-direction:column}
+  .lib-toolbar-right{width:100%}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">
+    <h1>🖼 Kunstquiz</h1>
+    <p>Kunstwerken herkennen &amp; dateren</p>
+  </div>
+  <nav class="nav">
+    <button class="nav-btn active" data-view="view-library">Mijn werken</button>
+    <button class="nav-btn" data-view="view-quiz">Quiz</button>
+  </nav>
+</div>
+
+<div class="container">
+
+  <!-- ══ LIBRARY ══ -->
+  <div id="view-library" class="view active">
+    <div class="lib-toolbar">
+      <div class="lib-toolbar-left">
+        <h2>Mijn Kunstwerken</h2>
+        <div class="lib-count" id="lib-count"></div>
+      </div>
+      <div class="lib-toolbar-right">
+        <button class="btn btn-secondary" id="btn-import" title="Laad een opgeslagen lijst">📂 Laden</button>
+        <button class="btn btn-secondary" id="btn-export" title="Sla de lijst op als bestand">💾 Opslaan</button>
+        <button class="btn btn-primary" id="btn-add">＋ Toevoegen</button>
+        <input type="file" id="import-input" accept=".json" style="display:none">
+      </div>
+    </div>
+    <div class="artwork-grid" id="artwork-grid"></div>
+    <div class="empty-state hidden" id="empty-state">
+      <div class="empty-icon">🎨</div>
+      <p style="font-size:1rem;font-weight:600;margin-bottom:.4rem">Nog geen kunstwerken</p>
+      <p style="margin-bottom:1.1rem;font-size:.88rem">Voeg je eerste schilderij toe, of laad een bestaande lijst.</p>
+      <div style="display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap">
+        <button class="btn btn-primary" id="btn-add-empty">＋ Kunstwerk toevoegen</button>
+        <button class="btn btn-secondary" id="btn-import-empty">📂 Lijst laden</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ QUIZ ══ -->
+  <div id="view-quiz" class="view">
+    <div id="quiz-start-screen">
+      <div class="quiz-start">
+        <div style="font-size:2.2rem;margin-bottom:.65rem">🏛️</div>
+        <h2>Klaar om te oefenen?</h2>
+        <p id="quiz-ready-msg">Voeg eerst kunstwerken toe in "Mijn werken".</p>
+        <button class="btn btn-primary" id="btn-start-quiz">Start quiz</button>
+      </div>
+    </div>
+    <div id="quiz-game-screen" class="hidden">
+      <div class="quiz-header">
+        <span class="prog-info" id="prog-txt">Vraag 1 van 10</span>
+        <span class="score-badge" id="score-badge">Score: 0</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+      <div class="painting-wrap">
+        <img id="quiz-img" src="" alt="" style="display:none">
+        <div class="no-img-msg hidden" id="no-img-msg">
+          <div style="font-size:1.8rem;margin-bottom:.3rem">🖼️</div>
+          <div>Geen afbeelding voor dit werk</div>
+        </div>
+      </div>
+      <div class="form-card">
+        <div class="form-group">
+          <label class="field-label" for="inp-s">Schilder / kunstenaar</label>
+          <input type="text" id="inp-s" placeholder="Naam van de kunstenaar…" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label class="field-label" for="inp-t">Naam van het werk</label>
+          <input type="text" id="inp-t" placeholder="Titel van het schilderij…" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label class="field-label">Tijdvak</label>
+          <p class="century-q" id="century-q">Eerste of tweede helft van de 17e eeuw?</p>
+          <div class="radio-group">
+            <input type="radio" name="helft" id="r-e" value="eerste">
+            <label for="r-e" class="rl">🌅 Eerste helft</label>
+            <input type="radio" name="helft" id="r-t" value="tweede">
+            <label for="r-t" class="rl">🌆 Tweede helft</label>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" id="btn-check">Controleer antwoord</button>
+          <button class="btn btn-secondary hidden" id="btn-next">Volgende →</button>
+        </div>
+        <div class="feedback" id="feedback">
+          <div class="fb-hdr" id="fb-hdr"></div>
+          <div class="fb-body">
+            <div class="fb-row"><span>🎨</span><div><div class="fb-lbl">Schilder</div><div id="fbs-v"></div><div id="fbs-u" class="fb-yours"></div></div></div>
+            <div class="fb-row"><span>🖼️</span><div><div class="fb-lbl">Titel van het werk</div><div id="fbt-v"></div><div id="fbt-u" class="fb-yours"></div></div></div>
+            <div class="fb-row"><span>📅</span><div><div class="fb-lbl">Tijdvak</div><div id="fbh-v"></div><div id="fbh-u" class="fb-yours"></div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="quiz-results-screen" class="hidden">
+      <div class="results-hdr">
+        <div style="font-size:1.8rem">🏆</div>
+        <div class="final-score" id="final-score">0<span>/0</span></div>
+        <p class="final-msg" id="final-msg"></p>
+      </div>
+      <div class="result-actions">
+        <button class="btn btn-primary" id="btn-restart">Opnieuw spelen</button>
+        <button class="btn btn-secondary" id="btn-back-lib">Naar mijn werken</button>
+      </div>
+      <div id="results-list"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ ADD/EDIT MODAL ══ -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Kunstwerk toevoegen</h3>
+      <button class="modal-close" id="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="form-group">
+        <label class="field-label">Afbeelding</label>
+        <div class="paste-zone" id="paste-zone">
+          <img id="paste-preview" src="" alt="" style="display:none">
+          <div class="paste-label" id="paste-label">
+            <div class="icon">🖼️</div>
+            <p><strong>Klik</strong> om te bladeren<br>of kopieer een afbeelding en druk <strong>Ctrl+V</strong></p>
+            <small>Automatisch verkleind bij opslaan</small>
+          </div>
+          <input type="file" id="img-file-input" accept="image/*">
+        </div>
+        <div class="img-actions" id="img-actions" style="display:none">
+          <button class="btn btn-sm btn-secondary" id="btn-change-img">↺ Andere afbeelding</button>
+          <button class="btn btn-sm btn-danger" id="btn-remove-img">✕ Verwijderen</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="m-schilder">Schilder / kunstenaar</label>
+        <input type="text" id="m-schilder" placeholder="bijv. Johannes Vermeer">
+      </div>
+
+      <div class="form-group">
+        <label class="field-label" for="m-titel">Titel van het werk</label>
+        <input type="text" id="m-titel" placeholder="bijv. Meisje met de parel">
+      </div>
+
+      <div class="form-group">
+        <label class="field-label">Tijdvak</label>
+        <div class="tijdvak-grid" id="tijdvak-grid">
+          <!-- Filled by JS: 13e–19e eeuw, eerste/tweede helft -->
+        </div>
+        <input type="hidden" id="m-tijdvak">
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm hidden" id="btn-delete">🗑 Verwijderen</button>
+      <button class="btn btn-secondary" id="btn-cancel">Annuleren</button>
+      <button class="btn btn-primary" id="btn-save">Opslaan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ══════════════════════
+   DATA
+══════════════════════ */
+var artworks = load();
+var editingId = null, currentImg = null;
+
+function load(){
+  try{ return JSON.parse(localStorage.getItem('kunstquiz_v2')||'[]'); }
+  catch(e){ return []; }
+}
+function save(){
+  try{ localStorage.setItem('kunstquiz_v2', JSON.stringify(artworks)); }
+  catch(e){ alert('Opslaan mislukt — probeer kleinere afbeeldingen (< 1 MB).'); }
+}
+function uid(){ return 'a'+Date.now()+Math.random().toString(36).slice(2,6); }
+
+/* ══════════════════════
+   NAV
+══════════════════════ */
+document.querySelectorAll('.nav-btn').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.querySelectorAll('.nav-btn').forEach(function(x){x.classList.remove('active');});
+    document.querySelectorAll('.view').forEach(function(x){x.classList.remove('active');});
+    b.classList.add('active');
+    document.getElementById(b.dataset.view).classList.add('active');
+    if(b.dataset.view==='view-quiz') initQuizStart();
+  });
+});
+
+/* ══════════════════════
+   TIJDVAK GRID (13e–19e)
+══════════════════════ */
+var CENTURIES = [13,14,15,16,17,18,19];
+
+function buildTijdvakGrid(selectedValue){
+  var grid = document.getElementById('tijdvak-grid');
+  grid.innerHTML = '';
+  CENTURIES.forEach(function(c){
+    var box = document.createElement('div');
+    box.className = 'tv-century';
+    var lbl = document.createElement('div');
+    lbl.className = 'tv-century-label';
+    lbl.textContent = c+'e eeuw';
+    var btns = document.createElement('div');
+    btns.className = 'tv-btns';
+    [{label:'1ste helft',h:'Eerste'},{label:'2de helft',h:'Tweede'}].forEach(function(opt){
+      var val = opt.h+' helft '+c+'e eeuw';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tv-btn' + (val===selectedValue?' selected':'');
+      btn.textContent = opt.label;
+      btn.dataset.val = val;
+      btn.addEventListener('click', function(){
+        grid.querySelectorAll('.tv-btn').forEach(function(b){b.classList.remove('selected');});
+        btn.classList.add('selected');
+        document.getElementById('m-tijdvak').value = val;
+      });
+      btns.appendChild(btn);
+    });
+    box.appendChild(lbl);
+    box.appendChild(btns);
+    grid.appendChild(box);
+  });
+  if(selectedValue) document.getElementById('m-tijdvak').value = selectedValue;
+}
+
+/* ══════════════════════
+   EXPORT / IMPORT
+══════════════════════ */
+document.getElementById('btn-export').addEventListener('click', exportData);
+document.getElementById('btn-import').addEventListener('click', function(){ document.getElementById('import-input').click(); });
+document.getElementById('btn-import-empty').addEventListener('click', function(){ document.getElementById('import-input').click(); });
+document.getElementById('import-input').addEventListener('change', function(e){
+  if(!e.target.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(ev){
+    try{
+      var data = JSON.parse(ev.target.result);
+      if(!Array.isArray(data)) throw new Error('Ongeldig formaat');
+      var n = data.length;
+      if(artworks.length > 0){
+        var keuze = confirm(
+          n+' kunstwerk'+(n===1?'':'en')+' gevonden in het bestand.\n\n'+
+          'OK = vervang mijn huidige lijst\n'+
+          'Annuleren = voeg toe aan mijn huidige lijst'
+        );
+        if(keuze){ artworks = data; }
+        else {
+          data.forEach(function(aw){ aw.id = uid(); artworks.push(aw); });
+        }
+      } else {
+        artworks = data;
+      }
+      save(); renderLibrary();
+      alert('✓ '+n+' kunstwerk'+(n===1?'':'en')+' geladen.');
+    }catch(e){ alert('Kon het bestand niet laden: '+e.message); }
+    document.getElementById('import-input').value='';
+  };
+  reader.readAsText(e.target.files[0]);
+});
+
+function exportData(){
+  if(!artworks.length){ alert('Er zijn geen kunstwerken om op te slaan.'); return; }
+  var json = JSON.stringify(artworks, null, 2);
+  var blob = new Blob([json], {type:'application/json'});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  var date = new Date().toISOString().slice(0,10);
+  a.href=url; a.download='kunstquiz_'+date+'.json'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ══════════════════════
+   LIBRARY
+══════════════════════ */
+function renderLibrary(){
+  var grid = document.getElementById('artwork-grid');
+  var empty = document.getElementById('empty-state');
+  document.getElementById('lib-count').textContent = artworks.length+' kunstwerk'+(artworks.length===1?'':'en');
+  grid.innerHTML = '';
+  if(!artworks.length){ empty.classList.remove('hidden'); return; }
+  empty.classList.add('hidden');
+  artworks.forEach(function(aw){
+    var card = document.createElement('div');
+    card.className = 'artwork-card';
+    card.innerHTML =
+      '<div class="card-img">'+(aw.imageData?'<img src="'+esc(aw.imageData)+'" alt="">':'<span class="card-no-img">🖼️</span>')+'</div>'+
+      '<div class="card-info">'+
+      '<div class="card-title">'+esc(aw.titel||'Zonder titel')+'</div>'+
+      '<div class="card-sub">'+esc(aw.schilder||'—')+'</div>'+
+      '<div class="card-tijdvak">'+esc(aw.tijdvak||'—')+'</div>'+
+      '</div>';
+    card.addEventListener('click', function(){ openModal(aw.id); });
+    grid.appendChild(card);
+  });
+}
+
+/* ══════════════════════
+   MODAL
+══════════════════════ */
+function openModal(id){
+  editingId = id||null; currentImg = null;
+  var aw = id ? artworks.find(function(a){return a.id===id;}) : null;
+  document.getElementById('modal-title').textContent = id?'Kunstwerk bewerken':'Kunstwerk toevoegen';
+  document.getElementById('btn-delete').classList.toggle('hidden',!id);
+  document.getElementById('m-schilder').value = aw?aw.schilder:'';
+  document.getElementById('m-titel').value = aw?aw.titel:'';
+  buildTijdvakGrid(aw?aw.tijdvak:'');
+  if(aw&&aw.imageData) setPreview(aw.imageData);
+  else clearPreview();
+  document.getElementById('modal-overlay').classList.add('open');
+  setTimeout(function(){ document.getElementById('m-schilder').focus(); }, 80);
+}
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); editingId=null; currentImg=null; }
+
+function setPreview(d){
+  currentImg=d;
+  var img=document.getElementById('paste-preview'); img.src=d; img.style.display='block';
+  document.getElementById('paste-label').style.display='none';
+  document.getElementById('img-actions').style.display='flex';
+  document.getElementById('paste-zone').classList.add('has-img');
+}
+function clearPreview(){
+  currentImg=null;
+  var img=document.getElementById('paste-preview'); img.src=''; img.style.display='none';
+  document.getElementById('paste-label').style.display='flex';
+  document.getElementById('img-actions').style.display='none';
+  document.getElementById('paste-zone').classList.remove('has-img');
+  document.getElementById('img-file-input').value='';
+}
+
+function processImg(file){
+  if(!file||!file.type.startsWith('image/'))return;
+  var r=new FileReader();
+  r.onload=function(e){ resizeImg(e.target.result,setPreview); };
+  r.readAsDataURL(file);
+}
+function resizeImg(dataUrl,cb){
+  var img=new Image();
+  img.onload=function(){
+    var mW=700,mH=525,w=img.width,h=img.height;
+    if(w>mW||h>mH){var ratio=Math.min(mW/w,mH/h);w=Math.round(w*ratio);h=Math.round(h*ratio);}
+    var c=document.createElement('canvas'); c.width=w; c.height=h;
+    c.getContext('2d').drawImage(img,0,0,w,h);
+    cb(c.toDataURL('image/jpeg',0.78));
+  };
+  img.src=dataUrl;
+}
+
+/* Ctrl+V paste */
+document.addEventListener('paste',function(e){
+  if(!document.getElementById('modal-overlay').classList.contains('open'))return;
+  var items=e.clipboardData&&e.clipboardData.items;
+  if(!items)return;
+  for(var i=0;i<items.length;i++){
+    if(items[i].type.startsWith('image/')){
+      var r=new FileReader(); var blob=items[i].getAsFile();
+      r.onload=function(ev){resizeImg(ev.target.result,setPreview);}; r.readAsDataURL(blob); break;
+    }
+  }
+});
+
+/* Drag+drop on paste zone */
+var pz=document.getElementById('paste-zone');
+pz.addEventListener('dragover',function(e){e.preventDefault();pz.classList.add('drag-over');});
+pz.addEventListener('dragleave',function(){pz.classList.remove('drag-over');});
+pz.addEventListener('drop',function(e){e.preventDefault();pz.classList.remove('drag-over');var f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))processImg(f);});
+
+document.getElementById('img-file-input').addEventListener('change',function(e){if(e.target.files[0])processImg(e.target.files[0]);});
+document.getElementById('btn-change-img').addEventListener('click',function(e){e.preventDefault();clearPreview();document.getElementById('img-file-input').click();});
+document.getElementById('btn-remove-img').addEventListener('click',function(e){e.preventDefault();clearPreview();});
+
+/* Save */
+document.getElementById('btn-save').addEventListener('click',function(){
+  var s=document.getElementById('m-schilder').value.trim();
+  var t=document.getElementById('m-titel').value.trim();
+  var tv=document.getElementById('m-tijdvak').value;
+  if(!s&&!t){alert('Vul minstens de schilder of de titel in.');return;}
+  if(!tv){alert('Kies een tijdvak.');return;}
+  if(editingId){
+    var aw=artworks.find(function(a){return a.id===editingId;});
+    aw.schilder=s; aw.titel=t; aw.tijdvak=tv;
+    if(currentImg!==null) aw.imageData=currentImg;
+  } else {
+    artworks.push({id:uid(),schilder:s,titel:t,tijdvak:tv,imageData:currentImg});
+  }
+  save(); closeModal(); renderLibrary();
+});
+
+document.getElementById('btn-delete').addEventListener('click',function(){
+  if(!confirm('Dit kunstwerk verwijderen?'))return;
+  artworks=artworks.filter(function(a){return a.id!==editingId;});
+  save(); closeModal(); renderLibrary();
+});
+document.getElementById('btn-cancel').addEventListener('click',closeModal);
+document.getElementById('modal-close').addEventListener('click',closeModal);
+document.getElementById('modal-overlay').addEventListener('click',function(e){if(e.target===this)closeModal();});
+document.getElementById('btn-add').addEventListener('click',function(){openModal(null);});
+document.getElementById('btn-add-empty').addEventListener('click',function(){openModal(null);});
+
+/* ══════════════════════
+   QUIZ
+══════════════════════ */
+var qList=[],qIdx=0,qScore=0,qAns=[];
+
+function initQuizStart(){
+  var n=artworks.length;
+  var msg=document.getElementById('quiz-ready-msg');
+  var btn=document.getElementById('btn-start-quiz');
+  if(!n){msg.textContent='Voeg eerst kunstwerken toe in "Mijn werken".';btn.disabled=true;btn.style.opacity='.5';}
+  else{msg.textContent='Je hebt '+n+' kunstwerk'+(n===1?'':'en')+' klaar. Elke vraag telt 3 punten.';btn.disabled=false;btn.style.opacity='1';}
+  show('quiz-start-screen');hide('quiz-game-screen');hide('quiz-results-screen');
+}
+
+function parseTV(tv){
+  var s=(tv||'').toLowerCase();
+  var isFirst=s.startsWith('eerste');
+  var m=s.match(/(\d+)e\s*eeuw/);
+  return{isFirst:isFirst,cStr:m?m[1]+'e':'?e'};
+}
+
+function startQuiz(){
+  qList=shuffle(artworks.slice());qIdx=0;qScore=0;qAns=[];
+  hide('quiz-start-screen');show('quiz-game-screen');hide('quiz-results-screen');
+  loadQ();
+}
+
+function loadQ(){
+  var q=qList[qIdx]; var tv=parseTV(q.tijdvak);
+  var img=document.getElementById('quiz-img');
+  var noImg=document.getElementById('no-img-msg');
+  if(q.imageData){img.src=q.imageData;img.style.display='block';noImg.classList.add('hidden');}
+  else{img.style.display='none';noImg.classList.remove('hidden');}
+  document.getElementById('century-q').textContent='Eerste of tweede helft van de '+tv.cStr+' eeuw?';
+  document.getElementById('prog-txt').textContent='Vraag '+(qIdx+1)+' van '+qList.length;
+  document.getElementById('score-badge').textContent='Score: '+qScore;
+  document.getElementById('prog-fill').style.width=Math.round(qIdx/qList.length*100)+'%';
+  document.getElementById('inp-s').value='';
+  document.getElementById('inp-t').value='';
+  document.getElementById('r-e').checked=false;
+  document.getElementById('r-t').checked=false;
+  document.getElementById('feedback').className='feedback';
+  document.getElementById('btn-check').classList.remove('hidden');
+  document.getElementById('btn-next').classList.add('hidden');
+  dis(false); document.getElementById('inp-s').focus();
+}
+function dis(v){['inp-s','inp-t','r-e','r-t'].forEach(function(id){document.getElementById(id).disabled=v;});}
+function nm(s){return(s||'').toLowerCase().trim().replace(/\s+/g,' ');}
+
+function checkAnswer(){
+  var q=qList[qIdx];
+  var uS=nm(document.getElementById('inp-s').value);
+  var uT=nm(document.getElementById('inp-t').value);
+  var hEl=document.querySelector('input[name="helft"]:checked');
+  var uH=hEl?hEl.value:'';
+  var tv=parseTV(q.tijdvak);
+  var cH=tv.isFirst?'eerste':'tweede';
+  var okS=uS===nm(q.schilder),okT=uT===nm(q.titel),okH=uH===cH;
+  var allOk=okS&&okT&&okH;
+  qScore+=(okS?1:0)+(okT?1:0)+(okH?1:0);
+  qAns.push({q:q,okS:okS,okT:okT,okH:okH});
+
+  var fb=document.getElementById('feedback');fb.className='feedback show';
+  var hdr=document.getElementById('fb-hdr');
+  hdr.className='fb-hdr '+(allOk?'ok':'err');
+  hdr.textContent=allOk?'✅  Alle antwoorden correct!':'❌  Niet helemaal — zie hieronder de juiste antwoorden:';
+
+  function fbRow(vId,uaId,correct,ok,user){
+    document.getElementById(vId).className=ok?'fb-ok':'fb-err';
+    document.getElementById(vId).textContent=(ok?'✓ ':'✗ ')+correct;
+    document.getElementById(uaId).textContent=ok?'':('Jouw antwoord: '+(user||'(niets ingevuld)'));
+  }
+  var hl=(tv.isFirst?'Eerste':'Tweede')+' helft '+tv.cStr+' eeuw';
+  fbRow('fbs-v','fbs-u',q.schilder,okS,uS);
+  fbRow('fbt-v','fbt-u',q.titel,okT,uT);
+  fbRow('fbh-v','fbh-u',hl,okH,uH?(uH.charAt(0).toUpperCase()+uH.slice(1)+' helft'):'(niets gekozen)');
+
+  dis(true);
+  document.getElementById('btn-check').classList.add('hidden');
+  var btnN=document.getElementById('btn-next');
+  btnN.classList.remove('hidden');
+  btnN.textContent=qIdx+1<qList.length?'Volgende →':'Bekijk resultaat';
+}
+
+function nextQ(){qIdx++;qIdx<qList.length?loadQ():showResults();}
+
+function showResults(){
+  hide('quiz-game-screen');show('quiz-results-screen');
+  var total=qList.length*3;
+  document.getElementById('final-score').innerHTML=qScore+'<span>/'+total+'</span>';
+  var pct=Math.round(qScore/total*100);
+  document.getElementById('final-msg').textContent=
+    pct>=90?'🏆 Uitstekend! Jij kent je kunstgeschiedenis goed.':
+    pct>=70?'👍 Goed gedaan! Nog een beetje bijschaven.':
+    pct>=50?'📚 Op de goede weg — blijf oefenen!':'🎨 Elk schilderij dat je bekijkt telt!';
+  document.getElementById('prog-fill').style.width='100%';
+  var list=document.getElementById('results-list');list.innerHTML='';
+  qAns.forEach(function(a){
+    var q=a.q,tv=parseTV(q.tijdvak);
+    var tl=(tv.isFirst?'Eerste':'Tweede')+' helft '+tv.cStr+' eeuw';
+    var imgH=q.imageData?'<img class="r-thumb" src="'+esc(q.imageData)+'" alt="">':'<div class="r-thumb-ph">🖼️</div>';
+    list.innerHTML+='<div class="result-item">'+imgH+'<div>'+
+      '<div class="r-title">'+esc(q.titel||'Zonder titel')+'</div>'+
+      '<div class="r-detail">'+esc(q.schilder||'—')+' · '+esc(tl)+'</div>'+
+      '<div class="r-checks">'+
+      '<span class="cb '+(a.okS?'cb-ok':'cb-err')+'">'+(a.okS?'✓':'✗')+' Schilder</span>'+
+      '<span class="cb '+(a.okT?'cb-ok':'cb-err')+'">'+(a.okT?'✓':'✗')+' Titel</span>'+
+      '<span class="cb '+(a.okH?'cb-ok':'cb-err')+'">'+(a.okH?'✓':'✗')+' Tijdvak</span>'+
+      '</div></div></div>';
+  });
+}
+
+document.getElementById('btn-start-quiz').addEventListener('click',startQuiz);
+document.getElementById('btn-check').addEventListener('click',checkAnswer);
+document.getElementById('btn-next').addEventListener('click',nextQ);
+document.getElementById('btn-restart').addEventListener('click',startQuiz);
+document.getElementById('btn-back-lib').addEventListener('click',function(){document.querySelector('[data-view="view-library"]').click();});
+
+/* ══════════════════════
+   UTILS
+══════════════════════ */
+function show(id){document.getElementById(id).classList.remove('hidden');}
+function hide(id){document.getElementById(id).classList.add('hidden');}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+/* ══════════════════════
+   INIT
+══════════════════════ */
+renderLibrary();
+</script>
+</body>
+</html>
